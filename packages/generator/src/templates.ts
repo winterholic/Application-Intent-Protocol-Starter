@@ -3,9 +3,9 @@ import type { ProjectSpec } from "./types.js";
 /**
  * 생성 프로젝트 템플릿.
  *
- * NOTE: 정의 문법·설정·명령은 AIP Core(1.0, origin/main 9431a68e)가 정본이다. 여기서 규칙을 만들지 않고
+ * NOTE: 정의 문법·설정·명령은 AIP Core(1.0)가 정본이다. 여기서 규칙을 만들지 않고
  * Core 문서(product/GETTING-STARTED.md)의 흐름을 최소 프로젝트로 옮긴다. 생성물의 동작은
- * `scripts/e2e-generated.mjs`가 Core에서 빌드한 `aip`와 임시 PostgreSQL로 확인한다.
+ * `scripts/verify-core.mjs`가 Core 최신 main과 `core-pin.json`의 고정 커밋 양쪽에서 빌드한 `aip`, SDK와 임시 PostgreSQL로 확인한다.
  */
 export const AIP_CORE_REPOSITORY = "https://github.com/winterholic/Application-Intent-Protocol";
 

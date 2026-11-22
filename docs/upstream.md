@@ -16,7 +16,7 @@ MakeAIP은 AIP의 consumer다. AIP의 규칙·구조·설정의 정본은 AIP Co
 
 ## 2026-11-21 기준 확인한 상태
 
-CI는 출시 후보 `4e132564`에서 생성 프로젝트를 실행한다. Core 기준이 바뀌면 이 표와 `.github/workflows/ci.yml`의 `CORE_REF`를 함께 올린다.
+CI와 `scripts/verify-core.mjs`는 Core 최신 `origin/main`과 `core-pin.json`의 고정 커밋 두 가지로 생성 프로젝트를 실행하고 어느 커밋이었는지 기록한다. 고정 커밋은 `core-pin.json` 한 곳에만 둔다. Core가 바뀌어 이 표의 내용이 달라지면 표를 고친다.
 
 | 항목 | 상태 | 이 저장소의 사용 |
 |---|---|---|

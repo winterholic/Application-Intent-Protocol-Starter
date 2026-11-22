@@ -37,4 +37,5 @@ pnpm build
 옵션이나 템플릿을 바꾸면 `packages/generator/test`에 기대 결과를 함께 고정한다.
 
 생성 템플릿(정의·설정·명령)을 바꾸면 Core의 `aip`로 직접 확인한다. `AIP_BIN=<aip 경로> pnpm test`가 생성 직후 `aip service check`를,
-`scripts/e2e-generated.mjs`가 서비스 실행과 SDK 호출까지 본다(환경 변수는 README와 파일 머리말). 전용 임시 PostgreSQL만 쓰고 기존 DB에 접속하지 않는다.
+`node scripts/verify-core.mjs --core main|pinned|<SHA>`가 Core를 그 커밋에서 빌드해 서비스 실행과 SDK 호출까지 보고 어느 Core 커밋이었는지 기록한다(환경 변수는 README의 "생성물 검증"). 전용 임시 PostgreSQL만 쓰고 기존 DB에 접속하지 않는다.
+Core 커밋 고정은 `core-pin.json` 한 곳이다. 문서·CI·템플릿에 커밋을 복사하지 않는다. Core가 맞지 않으면 Starter에서 우회하지 말고 Core 결함인지 템플릿 문제인지 가려 보고한다.

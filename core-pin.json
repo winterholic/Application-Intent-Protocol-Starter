@@ -1,0 +1,5 @@
+{
+  "repository": "https://github.com/winterholic/Application-Intent-Protocol",
+  "sha": "596ab5dd23b9e1aa7bd0b63b48dd7c3f37821003",
+  "note": "고정 모드(verify-core.mjs --core pinned)가 쓰는 Core 커밋의 유일한 정본. 올릴 때는 main 모드와 새 커밋 고정 모드를 모두 통과시킨 뒤 이 한 줄만 바꾼다."
+}

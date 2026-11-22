@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Core main은 Starter 커밋과 무관하게 움직인다. 최신 추적 검증이 Core 변화를 놓치지 않게 매일 한 번 돌린다.
+  schedule:
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -12,10 +15,6 @@ permissions:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
-
-env:
-  # 생성 프로젝트를 검증하는 기준 AIP Core 커밋. Core가 바뀌면 올리고 e2e를 다시 통과시킨다.
-  CORE_REF: 4e1325644b267f2b3177a327258c0882ee5711c2
 
 jobs:
   workspace:
@@ -35,9 +34,15 @@ jobs:
       - run: pnpm test
 
   generated-project:
-    name: generated project (aip check + service + SDK call)
+    # core=pinned: core-pin.json의 커밋(재현 가능한 고정 모드). core=main: 실행 시점의 Core origin/main(최신 추적 모드).
+    # 두 모드는 따로 실패한다. 어느 커밋으로 돌았는지는 단계 요약과 verify-core 아티팩트에 남는다.
+    name: generated project (core ${{ matrix.core }})
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [pinned, main]
     env:
       CARGO_INCREMENTAL: '0'
       AIP_E2E_DATABASE_URL: postgres://runner@127.0.0.1:55432/aip_e2e
@@ -59,15 +64,28 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: winterholic/Application-Intent-Protocol
-          ref: ${{ env.CORE_REF }}
-          path: core
-          persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '26'
+      - name: Resolve Core commit
+        id: core
+        run: |
+          repo="$(node -p "require('./core-pin.json').repository")"
+          if [ "${{ matrix.core }}" = "pinned" ]; then
+            sha="$(node -p "require('./core-pin.json').sha")"
+          else
+            sha="$(git ls-remote "$repo" refs/heads/main | cut -f1)"
+          fi
+          if ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then echo "Core 커밋을 확정하지 못했다: '$sha'"; exit 1; fi
+          echo "repository=${repo#https://github.com/}" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Core ${{ matrix.core }} -> $sha"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: ${{ steps.core.outputs.repository }}
+          ref: ${{ steps.core.outputs.sha }}
+          path: core
+          persist-credentials: false
       - name: Install tools
         run: |
           npm install --global pnpm@12.6.0
@@ -75,23 +93,20 @@ jobs:
           rustup default stable
           sudo apt-get update
           sudo apt-get install -y postgresql-client
-      - name: Build aip CLI and SDK tarball from Core
-        working-directory: core
-        run: |
-          cargo build --locked -p aip-cli --release
-          npm ci --prefix spikes/spike-0-ts --ignore-scripts --no-audit --no-fund
-          node product/tools/build-sdk.mjs --out "$RUNNER_TEMP/sdk-pkg"
-          npm pack --offline --pack-destination "$RUNNER_TEMP" "$RUNNER_TEMP/sdk-pkg"
-          ls "$RUNNER_TEMP"/aip-sdk-*.tgz
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - name: Starter tests including aip service check on the generated project
-        env:
-          AIP_BIN: ${{ github.workspace }}/core/target/release/aip
-        run: pnpm test
-      - name: Generated project end to end
-        env:
-          AIP_BIN: ${{ github.workspace }}/core/target/release/aip
-          CORE_DIR: ${{ github.workspace }}/core
+      - name: Generated project end to end (build Core engine and SDK; generate, check, init DB, serve, SDK calls)
         run: |
-          AIP_SDK_TARBALL="$(ls "$RUNNER_TEMP"/aip-sdk-*.tgz)" node scripts/e2e-generated.mjs
+          node scripts/verify-core.mjs --core "${{ matrix.core }}" --core-sha "${{ steps.core.outputs.sha }}" \
+            --core-dir "$GITHUB_WORKSPACE/core" --result "$RUNNER_TEMP/verify-core.json"
+      - name: Starter tests including aip service check on the generated project
+        run: pnpm test
+        env:
+          AIP_BIN: ${{ github.workspace }}/core/target/release/aip
+      - name: Upload verification record
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verify-core-${{ matrix.core }}
+          path: ${{ runner.temp }}/verify-core.json
+          if-no-files-found: warn
